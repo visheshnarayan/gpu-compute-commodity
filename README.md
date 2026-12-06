@@ -34,6 +34,8 @@ The VVIX/VIX ratio — a vol-of-vol complacency indicator — has statistically 
 | VVIX/VIX IC → NVDA 3-month returns | **r = −0.261**, p < 0.001 | Empirical |
 | Granger causality → NVDA realized vol | **p < 0.01 at all 5 lags** | Empirical |
 | Factor portfolio Sharpe vs B&H | **1.18 vs 1.27** (drawdown: −64.7% vs −66.3%) | Empirical |
+| OLS β (HAC): NVDA 1m | **t = −1.96**, p = 0.051 (borderline) | Empirical |
+| OLS β (HAC): SMCI 3m | **t = −3.82**, p < 0.001 (mkt-adj: t = −2.05, p = 0.04) | Empirical |
 
 > **Data transparency:** Live = from vast.ai public API at time of publication. Sim = scenario analysis under assumed OU parameters (no historical GPU price series exists yet). Empirical = from yfinance data 2018–2026.
 
@@ -81,6 +83,9 @@ The VVIX/VIX ratio — a vol-of-vol complacency indicator — has statistically 
 
 ![Regime overlay](figures/fig9_vvix_regime.png)
 *NVDA price coloured by signal (top), 30-day realized vol with high-vol regime shading (middle), VVIX/VIX ratio vs threshold (bottom). Signal exits before most vol spike events.*
+
+![OLS Regression](figures/fig10_regression.png)
+*OLS coefficient (β) and t-statistics with Newey-West HAC standard errors. Left: β with 95% CI — negative across all GPU-proxy equities. Right: t-statistics with ±1.96 / ±2.58 significance lines. NVDA 1m borderline (t = −1.96), SMCI 3m highly significant (t = −3.82). After market-adjusting for SPY, NVDA loses significance — the factor is a vol/regime filter, not pure alpha.*
 
 ---
 

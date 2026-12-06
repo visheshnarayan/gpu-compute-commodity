@@ -464,6 +464,53 @@ predictive content for future GPU-proxy volatility beyond the history of
 volatility itself.  Figure~\ref{fig:regime} shows the NVDA price and vol
 series with regime shading and the VVIX/VIX signal overlay.
 
+\subsection{OLS Regression with Newey-West HAC Standard Errors}
+
+IC analysis (Pearson/Spearman correlation) confirms direction but does not
+provide formal inference with correct standard errors for overlapping return
+windows.  We re-test using OLS with Newey-West HAC covariance (bandwidth =
+horizon length) under three specifications: (1) univariate, (2) market-adjusted
+controlling for the concurrent SPY forward return, and (3) standardised factor
+($\beta$ per one standard-deviation move in the ratio).
+
+\begin{table}[H]
+\centering
+\small
+\caption{OLS regression: VVIX/VIX ratio $\to$ forward log-returns. HAC standard errors, lags = horizon. *** $p<0.001$, * $p<0.05$, ns = not significant. \textbf{[Empirical]}}
+\label{tab:regression}
+\begin{tabular}{llrrrrl}
+\toprule
+\textbf{Equity} & \textbf{Horizon} & \textbf{$\beta$} & \textbf{SE (HAC)} & \textbf{$t$} & \textbf{$p$} & \textbf{Sig.} \\
+\midrule
+\multicolumn{7}{l}{\textit{Spec 1: Univariate}} \\
+NVDA & 1 month & $-0.0162$ & $0.0083$ & $-1.96$ & $0.051$ & ns \\
+NVDA & 3 month & $-0.0527$ & $0.0283$ & $-1.86$ & $0.063$ & ns \\
+SMCI & 1 month & $-0.0264$ & $0.0116$ & $-2.27$ & $0.023$ & * \\
+SMCI & 3 month & $-0.1045$ & $0.0274$ & $-3.82$ & $0.000$ & *** \\
+AMD  & 1 month & $-0.0066$ & $0.0116$ & $-0.57$ & $0.569$ & ns \\
+\midrule
+\multicolumn{7}{l}{\textit{Spec 2: Market-adjusted (controlling for SPY forward return)}} \\
+NVDA & 1 month & $-0.0006$ & $0.0064$ & $-0.09$ & $0.926$ & ns \\
+NVDA & 3 month & $+0.0022$ & $0.0225$ & $+0.10$ & $0.923$ & ns \\
+SMCI & 3 month & $-0.0774$ & $0.0377$ & $-2.05$ & $0.040$ & * \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The key finding: NVDA's univariate loading ($t = -1.96$, borderline significant)
+collapses to zero after controlling for SPY, indicating it largely reflects
+market beta rather than GPU-specific demand.  SMCI at the 3-month horizon
+survives market adjustment ($t = -2.05$, $p = 0.040$), providing the cleanest
+evidence of incremental factor power.  AMD shows no significance at any
+horizon, consistent with IC results.
+
+\textbf{Interpretation:} the VVIX/VIX ratio is not an alpha source when the
+factor's univariate predictability is explained by broad market moves.  Its
+value lies in regime detection --- identifying when equity-market fear
+conditions make GPU capex contractions likely --- exactly what the Granger
+causality result formalises.  Figure~\ref{fig:regression} shows coefficient
+estimates and $t$-statistics across equities and horizons.
+
 \subsection{Factor Portfolio and Verdict}
 
 Table~\ref{tab:portfolio} compares the VVIX-filtered NVDA strategy against
@@ -659,6 +706,27 @@ construction in the Apex VVIX/VIX strategy.
     confirmed at all five lags ($F = 4.35$--$9.17$, $p < 0.01$).
   }
   \label{fig:regime}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig10_regression.png}
+  \caption{%
+    \textbf{OLS regression: VVIX/VIX ratio $\to$ GPU-proxy forward returns}
+    [\textbf{Empirical}].
+    Newey-West HAC standard errors, bandwidth = horizon length.
+    \textit{Left:} Coefficient $\beta$ with 95\% CI; consistently negative
+    across equities and horizons, confirming IC direction.
+    \textit{Right:} $t$-statistics with $\pm 1.96$ (5\%) and $\pm 2.58$
+    (1\%) significance thresholds.
+    NVDA 1-month is borderline ($t = -1.96$); SMCI 3-month is highly significant
+    ($t = -3.82$).  After market-adjusting for SPY (Table~\ref{tab:regression}
+    Spec~2), NVDA loses significance --- confirming that the factor's return
+    predictability is largely market beta, not GPU-specific alpha.  SMCI 3-month
+    survives adjustment ($t = -2.05$, $p = 0.040$), providing the cleanest
+    incremental evidence.
+  }
+  \label{fig:regression}
 \end{figure}
 
 %─────────────────────────────────────────────────────────────────────────────
