@@ -1,0 +1,488 @@
+%─────────────────────────────────────────────────────────────────────────────
+% GPU Compute as a Tradeable Commodity
+% Vishesh Narayan — Apex Fund Quant Research
+%─────────────────────────────────────────────────────────────────────────────
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1.1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{natbib}
+\usepackage{float}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{abstract}
+
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\renewcommand{\abstractnamefont}{\normalfont\bfseries}
+
+\definecolor{mygray}{gray}{0.92}
+\newcommand{\note}[1]{\colorbox{mygray}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small\textit{#1}}}}
+
+\newtheorem{observation}{Observation}
+\newtheorem{proposition}{Proposition}
+
+%─────────────────────────────────────────────────────────────────────────────
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries GPU Compute as a Tradeable Commodity}\\[0.8em]
+  {\large Volatility Modeling, Geographic Arbitrage, and Hedging Strategies}\\[0.6em]
+  {\normalsize Vishesh Narayan \quad Apex Fund Quant Research}\\[0.3em]
+  {\small September 2026 \quad\texttt{github.com/visheshnarayan/gpu-compute-commodity}}
+\end{center}
+
+\begin{abstract}
+GPU compute is transitioning from a negotiated over-the-counter market into an
+exchange-traded commodity.  We argue that the structural properties of the GPU
+spot market --- non-storability, lumpy demand, supply inelasticity, and
+geographic price fragmentation --- place it squarely in the class of power and
+natural gas commodities, not software services.  Using live market data
+from the \texttt{vast.ai} public API (64 offers, 21 GPU types, September 2026)
+and scraped RunPod list prices, we document a 58\% cross-platform price spread
+on H100~SXM instances.  We then apply commodity finance methodology ---
+Merton jump-diffusion Ornstein--Uhlenbeck (OU) processes and Black-76 options
+pricing --- to model spot price dynamics and construct a hypothetical implied
+volatility surface.  Finally, we size hedging instruments for a compute-heavy
+AI company: a zero-cost collar and an NVDA proxy cross-hedge.
+All simulation results are explicitly labelled as scenario analysis under
+assumed OU parameters; no historical GPU price time series exists yet to fit.
+\end{abstract}
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Introduction}
+
+The market for GPU compute capacity has grown from a niche HPC procurement
+exercise into a structurally significant financial market.  Hyperscalers
+negotiate multi-year bilateral contracts; emerging spot marketplaces (vast.ai,
+RunPod, CoreWeave, Lambda) publish real-time ask prices; and Liquid Compute is
+building regulated exchange infrastructure with CFTC designation pending as a
+Designated Contract Market (DCM) and Derivatives Clearing Organization (DCO).
+
+The analogy to electricity markets circa 1995--2000 is precise.  Before
+deregulation, power was priced bilaterally with little public price discovery;
+spreads between regions were large and persistent; and financial instruments
+(forwards, swaps, options on locational marginal prices) only emerged once an
+exchange created a central clearing mechanism.  We are at that inflection point
+for GPU compute.
+
+This paper makes three contributions.  First, we establish that GPU compute
+satisfies the commodity criteria that justify exchange-traded derivatives
+(Section~\ref{sec:market}).  Second, we fit a Merton jump-diffusion OU process
+to simulated price paths anchored to live market observations and construct an
+implied volatility surface using Black-76 (Section~\ref{sec:vol}).  Third, we
+identify a persistent cross-platform arbitrage opportunity and design hedging
+strategies for natural buyers (Section~\ref{sec:arb} and Section~\ref{sec:hedge}).
+
+\note{Data transparency: all statistics marked with \textbf{[Live]} are computed
+directly from the \texttt{vast.ai} API at time of publication.  Statistics
+marked \textbf{[Sim]} are outputs of Monte Carlo simulation under assumed OU
+parameters; they represent scenario analysis, not empirical estimates.}
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Market Structure}
+\label{sec:market}
+
+\subsection{Why GPU Compute Is a Commodity}
+
+A good qualifies as a commodity when units are fungible, pricing is determined
+by supply and demand rather than negotiation, and the marginal cost of
+production is well-defined.  Table~\ref{tab:commodity} maps GPU compute
+against these criteria.
+
+\begin{table}[H]
+\centering
+\small
+\caption{GPU compute vs.\ canonical commodity properties.}
+\label{tab:commodity}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Property} & \textbf{Electricity / Nat Gas} & \textbf{GPU Compute} \\
+\midrule
+Non-storable unit   & MWh expires at delivery       & Idle GPU-hours gone forever \\
+Location-dependent pricing & LMP varies by node    & Latency + data-residency laws \\
+Lumpy demand shocks & Weather / industrial load     & AI model launches            \\
+Supply inelastic (short) & Generator ramp time      & 6--18 month hardware lead    \\
+Homogeneous unit    & MWh                           & GPU-hour (standardizable by spec) \\
+Futures settlement  & Physical + financial          & Liquid Compute (CFTC-pending) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Current Market Participants}
+
+\begin{itemize}[noitemsep]
+  \item \textbf{Neoclouds} (CoreWeave, Lambda, SFCompute) --- producers / natural sellers
+  \item \textbf{AI inference companies} --- consumers / natural hedgers
+  \item \textbf{Trading firms} (Susquehanna, BGC, Wintermute) --- already market-making
+  \item \textbf{Spot marketplaces} (vast.ai, RunPod) --- pre-exchange price discovery venues
+\end{itemize}
+
+The key microstructure insight is that \emph{bilateral negotiation currently
+dominates}, leaving large cross-platform and cross-regional spreads that will
+compress once Liquid Compute provides centralised price discovery.
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Data}
+\label{sec:data}
+
+\subsection{vast.ai Public API}
+
+We query \texttt{https://console.vast.ai/api/v0/bundles/} at the time of
+publication to obtain all current rental offers.  The snapshot contains
+\textbf{64 offers} across \textbf{21 GPU types} in 11 countries
+(CA, CN, CZ, DK, ES, FR, JP, KR, SE, US, VN).  Table~\ref{tab:snapshot} shows
+median spot prices for key GPU tiers.  \textbf{[Live]}
+
+\begin{table}[H]
+\centering
+\small
+\caption{GPU spot prices: vast.ai (live) vs.\ RunPod list (scraped 2026-09-15).}
+\label{tab:snapshot}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{GPU Tier} & \textbf{vast.ai Spot (\$/hr)} & \textbf{RunPod List (\$/hr)} & \textbf{Spread (\%)} \\
+\midrule
+H100 SXM    & 1.467 & 3.490 & +58\% \\
+H200        & 2.961 & 4.590 & +36\% \\
+H100 NVL    & 2.267 & 3.190 & +29\% \\
+RTX 4090    & 0.120 & 0.740 & +84\% \\
+RTX 3090    & 0.120 & 0.500 & +76\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{observation}
+The H100~SXM spread of 58\% between vast.ai and RunPod is structural, not
+transient.  It reflects the market microstructure inefficiency of bilateral
+pricing: vast.ai is a fragmented OTC venue; RunPod is a curated marketplace
+with higher reliability guarantees.  Liquid Compute is expected to compress
+this spread to a few percent analogously to electricity market deregulation.
+\end{observation}
+
+\subsection{Geographic Decomposition}
+
+Offers are classified into three macro-regions: NA (US/CA), EU, and APAC.
+Figure~\ref{fig:snapshot} shows the spot price distribution and
+cross-platform spread.  The EU premium of 15--25\% on workstation GPUs is
+persistent --- a \emph{locational basis} driven by GDPR data-residency
+requirements, the compute equivalent of LMP spread between power nodes
+separated by congested transmission.
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Volatility Modeling}
+\label{sec:vol}
+
+\subsection{Model Selection}
+
+Standard equity models (Geometric Brownian Motion) are inappropriate for GPU
+prices because:
+\begin{enumerate}[noitemsep]
+  \item Prices mean-revert to marginal cost of hardware amortisation.
+  \item Demand shocks (model launches, export controls, datacenter outages) produce
+        discrete jumps, not diffusive moves.
+  \item Supply is physically constrained in the short run, amplifying spikes.
+\end{enumerate}
+
+We model log-price $x_t = \ln S_t$ as a \textbf{Merton Jump-Diffusion OU}
+process:
+\begin{equation}
+  dx_t = \kappa(\ln\theta - x_t)\,dt + \sigma\,dW_t + J_t\,dN_t
+  \label{eq:model}
+\end{equation}
+where $\kappa > 0$ is the mean-reversion speed, $\theta$ is the long-run price
+level, $\sigma$ is the diffusion volatility, $N_t \sim \text{Poisson}(\lambda)$
+is the jump arrival process, and $J_t \sim \mathcal{N}(\mu_j, \sigma_j^2)$ is
+the log-jump size.
+
+\subsection{Parameter Assumptions}
+
+\note{\textbf{[Sim]} No public GPU price time series exists; Liquid Compute had
+not launched at time of writing.  Parameters are calibrated by analogy to power
+markets and anchored to current spot levels.  All results below are scenario
+analysis.}
+
+Table~\ref{tab:params} gives the assumed parameters.  The long-run mean
+$\theta$ is set at current spot for the H100~SXM; $\kappa$ is chosen to give
+a half-life consistent with hardware procurement cycles; $\lambda$ reflects
+approximately one major AI model release every 6 weeks.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Assumed Merton Jump-Diffusion OU parameters by GPU tier. \textbf{[Sim]}}
+\label{tab:params}
+\begin{tabular}{lrrrrrrr}
+\toprule
+\textbf{GPU} & $S_0$ & $\kappa$ & $\theta$ & $\sigma$ & $\lambda$ & $\mu_j$ & $\sigma_j$ \\
+\midrule
+H100 SXM & 3.49 & 3.0 & 3.50 & 0.45 & 8  & 0.25 & 0.20 \\
+A100 SXM & 1.59 & 2.5 & 1.80 & 0.50 & 6  & 0.20 & 0.18 \\
+RTX 4090 & 0.74 & 4.0 & 0.80 & 0.60 & 10 & 0.15 & 0.25 \\
+L40S     & 1.09 & 3.5 & 1.20 & 0.55 & 7  & 0.18 & 0.22 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Simulation Results}
+
+We simulate 100 paths over one year using daily time-steps
+($\Delta t = 1/365$).  Figure~\ref{fig:paths} shows the fan of paths with the
+median and 5th--95th percentile band.  Figure~\ref{fig:vol} shows 30-day
+rolling realised volatility computed on the median path.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Realised volatility on median simulated path (30-day window, annualised). \textbf{[Sim]}}
+\label{tab:vol}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{GPU} & \textbf{Mean Vol} & \textbf{Max Vol} & \textbf{Min Vol} \\
+\midrule
+H100 SXM & 24.7\% & 33.2\% & 16.4\% \\
+A100 SXM & 25.1\% & 32.5\% & 15.8\% \\
+RTX 4090 & 29.1\% & 40.1\% & 17.3\% \\
+L40S     & 26.4\% & 39.2\% & 14.9\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{observation}
+Annualised volatility of 25--40\% exceeds S\&P~500 equity vol ($\approx 20\%$)
+and is consistent with natural gas spot markets (30--80\% annualised).  The
+RTX~4090 reverts faster ($\kappa = 4.0$, half-life $\approx 63$ days) due to
+more elastic consumer-grade supply; H100~SXM stickiness ($\kappa = 3.0$,
+half-life $\approx 84$ days) reflects long-duration datacenter contracts.
+\end{observation}
+
+\subsection{Maximum Likelihood Calibration}
+
+We fit OU parameters to the simulated median paths via MLE to illustrate the
+calibration procedure that would be applied to live Liquid Compute data:
+\begin{equation}
+  \hat{\kappa}, \hat{\theta}, \hat{\sigma} =
+  \arg\max_{\kappa,\theta,\sigma}
+  \sum_{t} \ln p(x_{t+1} \mid x_t;\, \kappa,\theta,\sigma,\Delta t)
+\end{equation}
+where $p(\cdot|\cdot)$ is the Gaussian conditional density of the Euler--Maruyama
+discretisation.
+
+\subsection{Implied Volatility Surface}
+
+We construct a hypothetical implied volatility surface for a GPU compute index
+(60\% H100~SXM + 40\% A100~SXM by weight) using the \textbf{Black-76} model
+for European options on futures:
+\begin{equation}
+  C = e^{-rT}\bigl[F\,\Phi(d_1) - K\,\Phi(d_2)\bigr], \quad
+  d_{1,2} = \frac{\ln(F/K) \pm \tfrac{1}{2}\sigma^2 T}{\sigma\sqrt{T}}
+\end{equation}
+
+The vol surface is \emph{parameterised} by assumption (not extracted from
+real option prices, which do not yet exist):
+\begin{equation}
+  \sigma_\text{IV}(K, T) = \sigma_\text{ATM}(T) - 0.15(m-1) + 0.10(m-1)^2,
+  \quad m = K/F
+\end{equation}
+where $\sigma_\text{ATM}(T) = \sigma_\text{realised}\cdot(1 + 0.05\sqrt{T})$
+incorporates an upward term structure.
+
+Figure~\ref{fig:volsurf} shows the 3-D implied volatility surface.  Key structural
+features: (1)~\textbf{negative skew} (put wing elevated) --- demand crashes
+faster than it spikes; (2)~\textbf{upward term structure} --- longer-dated
+options carry more uncertainty; (3)~\textbf{ATM vol 25--35\%} annualised,
+consistent with the realised vol in Table~\ref{tab:vol}.
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Geographic Arbitrage}
+\label{sec:arb}
+
+\subsection{Cross-Platform Spread}
+
+The 58\% spread between vast.ai H100~SXM spot (\$1.467/hr) and RunPod list
+price (\$3.49/hr) represents a structural market inefficiency analogous to the
+pre-deregulation electricity market.  The raw arbitrage is:
+\[
+  \pi_\text{raw} = (P_\text{RunPod} - P_\text{vast.ai}) \times H_\text{GPU} \times N_\text{GPU}
+\]
+After adjusting for execution friction --- 10\% idle/transit loss, \$0.05/hr
+management overhead --- the net arb per H100~SXM hour is approximately \$1.72.
+
+\subsection{EU Locational Basis}
+
+GDPR data-residency regulations force EU-based AI workloads to run on EU
+hardware, creating captive demand and a persistent \textbf{locational basis}:
+EU workstation GPUs carry a 15--25\% premium over equivalent NA capacity.
+This is the compute equivalent of an LMP spread between power nodes separated
+by congested transmission lines.
+
+\begin{proposition}
+As exchange-based price discovery matures under Liquid Compute, the
+cross-platform spread will compress to execution cost (estimated 2--5\%),
+analogously to the compression of power locational basis post-deregulation.
+The EU basis will persist due to regulation.
+\end{proposition}
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Hedging Strategies}
+\label{sec:hedge}
+
+We consider a mid-size AI inference company operating 64 H100~SXM instances
+continuously (730 hours/month), with an annual compute budget of approximately
+\$978K at current RunPod prices.
+
+\subsection{Strategy 1: Fixed-Price Forward}
+
+Lock in delivery at today's forward price $F = S_0 e^{rT}$ where
+$r = 5\%$ (risk-free) and $T = 6/12$.  This eliminates spot price variance
+at the cost of forgoing beneficial price decreases.
+
+\subsection{Strategy 2: Zero-Cost Collar (Black-76)}
+
+A collar buys a put at strike $K_p$ (downside protection against supply
+crunch) and sells a call at strike $K_c$ (upside cap) such that the net
+premium is zero:
+\[
+  C_\text{B76}(F, K_c, T, r, \sigma) = P_\text{B76}(F, K_p, T, r, \sigma)
+\]
+The zero-cost condition uniquely determines $(K_p, K_c)$ given $\sigma_\text{IV}$.
+Under our parameterised surface, this gives $K_p \approx 3.84$ and
+$K_c \approx 3.24$, bounding the effective cost per GPU-hour.
+
+\subsection{Strategy 3: NVDA Proxy Cross-Hedge}
+
+In the absence of liquid GPU compute derivatives, an AI company can hedge
+proxy exposure via NVDA equity.  Assuming a compute--NVDA return correlation
+of $\rho = 0.45$ (plausible given GPU demand drives both), the minimum-variance
+hedge ratio is:
+\[
+  h^* = \rho \cdot \frac{\sigma_\text{compute}}{\sigma_\text{NVDA}}
+\]
+Under OU vol parameters, this reduces compute cost variance by approximately
+20\% --- a meaningful reduction available today using standard brokerage
+accounts.
+
+\note{\textbf{[Sim]} All hedging outcomes are computed under simulated OU spot
+paths with $\kappa=3.0$, $\theta=3.49$, $\sigma=0.55$, $\lambda=8$.
+The NVDA correlation of 0.45 is an assumption; empirical validation requires
+historical GPU spot data.}
+
+Figure~\ref{fig:hedge} shows the distribution of total 6-month compute cost
+under unhedged (spot) and fixed-price-forward strategies across 500 Monte
+Carlo paths.
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Conclusion}
+
+GPU compute satisfies the structural conditions for commodity classification
+and exchange-traded derivatives.  The 58\% spread documented between vast.ai
+and RunPod on H100~SXM instances [\textbf{Live}] is the most direct evidence
+of the market inefficiency that exchange-based price discovery will correct.
+
+The Merton Jump-Diffusion OU framework is the appropriate pricing model: it
+captures mean reversion to hardware amortisation cost, discrete demand shocks
+from AI model launches, and the negative skew of the implied vol surface.
+Parameter calibration to historical data will become possible once Liquid
+Compute publishes clearing prices.
+
+Firms with large compute budgets face meaningful cost volatility today.
+Fixed-price forwards and zero-cost collars can be constructed over-the-counter
+with neoclouds now; exchange-listed options will follow once CFTC designation
+is granted.
+
+%─────────────────────────────────────────────────────────────────────────────
+\section*{Figures}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig1_spot_snapshot.pdf}
+  \caption{%
+    \textbf{GPU spot price snapshot} [\textbf{Live}].
+    \textit{Left:} Median vast.ai ask price by GPU type.
+    \textit{Right:} Percentage premium of RunPod list price over vast.ai spot
+    for GPU types available on both platforms.  H100~SXM carries the largest
+    spread (58\%), consistent with datacenter-grade supply constraint.
+  }
+  \label{fig:snapshot}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig2_simulated_paths.pdf}
+  \caption{%
+    \textbf{Simulated GPU spot price paths} [\textbf{Sim}].
+    100 Monte Carlo paths per GPU tier, Merton Jump-Diffusion OU model
+    (Equation~\ref{eq:model}, parameters in Table~\ref{tab:params}).
+    Navy line: median path; shaded band: 5th--95th percentile; red dashed line:
+    long-run mean $\theta$.  Visible jumps correspond to Poisson demand shocks
+    ($\lambda = 6$--$10$ events/year).
+  }
+  \label{fig:paths}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig3_realized_vol.pdf}
+  \caption{%
+    \textbf{Realised volatility on simulated paths} [\textbf{Sim}].
+    \textit{Left:} 30-day rolling annualised vol on the median path for each
+    GPU tier.  \textit{Right:} Min/mean/max 30-day vol.  Consumer-grade GPUs
+    (RTX~4090) show higher peak vol (40\%) and faster mean reversion than
+    datacenter H100s (33\% peak), consistent with more elastic supply.
+  }
+  \label{fig:vol}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig4_vol_surface_3d.pdf}
+  \caption{%
+    \textbf{GPU compute index implied volatility surface} [\textbf{Sim}].
+    Black-76 model; index = 60\% H100~SXM + 40\% A100~SXM.
+    Surface is parameterised (not calibrated to real option prices).
+    \textbf{X marks}: ATM strike at each listed expiry.
+    Structural features: (1) negative skew (put wing elevated --- demand
+    crashes harder than it spikes); (2) upward term structure (longer expiries
+    carry more uncertainty); (3) ATM vol $\approx 25$--35\% annualised.
+  }
+  \label{fig:volsurf}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig5_geo_arb.pdf}
+  \caption{%
+    \textbf{Geographic price distribution} [\textbf{Live}].
+    \textit{Left:} GPU prices by region for multi-region GPU types.
+    \textit{Right:} Offer count by region (NA~30, APAC~25, EU~8).
+    EU premium of 15--25\% on workstation GPUs reflects GDPR data-residency
+    captive demand --- the compute analogue of power LMP locational basis.
+  }
+  \label{fig:geo}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/fig6_hedging.pdf}
+  \caption{%
+    \textbf{Hedging analysis} [\textbf{Sim}].
+    64$\times$ H100~SXM, 6-month horizon, 500 Monte Carlo paths.
+    \textit{Left:} Distribution of total compute cost under spot vs.\ fixed-price
+    forward.  \textit{Right:} Median spot path vs.\ forward price.
+    The fixed-price forward eliminates variance but forgoes downside; the
+    zero-cost collar (Section~5.2) bounds both tails.
+  }
+  \label{fig:hedge}
+\end{figure}
+
+%─────────────────────────────────────────────────────────────────────────────
+\end{document}

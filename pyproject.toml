@@ -1,0 +1,25 @@
+[project]
+name = "gpu-compute-commodity"
+version = "0.1.0"
+description = "GPU compute as a tradeable commodity: volatility modeling, geographic arbitrage, and hedging strategies"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+    "requests>=2.31",
+    "jupyter>=1.0",
+    "notebook>=7.0",
+    "ipykernel>=6.26",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+dev-dependencies = [
+    "nbconvert>=7.10",
+    "black>=23.0",
+]
