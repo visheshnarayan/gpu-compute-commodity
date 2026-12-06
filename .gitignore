@@ -3,7 +3,6 @@ __pycache__/
 *.pyc
 *.pyo
 .ipynb_checkpoints/
-figures/*.png
 figures/*.pdf
 paper/*.aux
 paper/*.log
