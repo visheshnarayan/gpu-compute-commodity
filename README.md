@@ -80,6 +80,30 @@ The central thesis: GPU compute in 2026 looks exactly like **electricity markets
 
 ---
 
+### VVIX/VIX IC — Rolling Signal Stability
+
+![VVIX IC](figures/fig7_vvix_ic.png)
+
+*Top: VVIX/VIX ratio vs 63-day 95th-percentile band (signal in/out shading). Middle: 252-day rolling IC of ratio vs NVDA 1-month forward returns — consistently negative, confirming the direction is stable across regimes. Bottom: IC bar chart across all equity/horizon combinations — NVDA and SMCI significant, AMD not.*
+
+---
+
+### VVIX/VIX Factor Portfolio vs Benchmarks
+
+![VVIX strategy](figures/fig8_vvix_strategy.png)
+
+*Cumulative returns (log scale): VVIX-filtered NVDA (58.7% ann., Sharpe 1.18) vs NVDA buy-and-hold (65.9% ann., Sharpe 1.27) vs SPY (16.4% ann., Sharpe 0.86). The strategy reduces max drawdown (−64.7% vs −66.3%) at the cost of some compounding — consistent with its role as a risk overlay rather than a pure return enhancer.*
+
+---
+
+### NVDA Vol Regimes — VVIX/VIX Signal Overlay
+
+![VVIX regimes](figures/fig9_vvix_regime.png)
+
+*Top: NVDA price coloured by VVIX/VIX signal (green = long, red = cash). Middle: NVDA 30-day realized vol with high-vol regime shading — the signal exits before most spike events. Bottom: VVIX/VIX ratio vs rolling 95th-percentile threshold.*
+
+---
+
 ## Repository Structure
 
 ```
@@ -163,7 +187,21 @@ Three strategies are sized for a 64× H100 SXM operator over a 6-month horizon u
 
 ### 6. VVIX/VIX as a GPU Market Factor
 
-We test the hypothesis that the VVIX/VIX ratio (equity vol-of-vol) is a leading indicator of GPU compute demand regimes. See [`experiments/`](experiments/) for full methodology and results.
+We test whether the VVIX/VIX ratio — a market complacency/panic indicator — predicts GPU compute demand conditions using NVDA, SMCI, and AMD as proxies (no historical GPU spot price series exists yet). Full results: [`experiments/results.md`](experiments/results.md).
+
+**Key results** (2018–2026, n=2,173 days):
+
+| Test | Result | Significance |
+|------|--------|-------------|
+| IC: VVIX/VIX → NVDA 1-month forward return | Pearson r = −0.153 | p < 0.001 *** |
+| IC: VVIX/VIX → NVDA 3-month forward return | Pearson r = −0.261 | p < 0.001 *** |
+| IC: VVIX/VIX → SMCI 3-month forward return | Spearman ρ = −0.476 | p < 0.001 *** |
+| Vol regime prediction ROC-AUC | 0.583 | χ² p = 0.000004 |
+| Granger causality → NVDA realized vol (all 5 lags) | F = 4.35–9.17 | p < 0.01 ** |
+| Strategy Sharpe vs NVDA B&H | 1.18 vs 1.27 | — |
+| Max drawdown: strategy vs B&H | −64.7% vs −66.3% | — |
+
+**Interpretation:** The negative IC means high VVIX/VIX (panic) predicts weak NVDA/SMCI forward returns — consistent with the original strategy logic (complacency = risk-on = GPU demand up). The factor is a statistically significant regime signal but functions primarily as a **drawdown reducer** rather than an alpha generator vs GPU equities in a bull market. Signal generalizes to SMCI (GPU servers) but not AMD.
 
 ---
 
