@@ -36,6 +36,8 @@ The VVIX/VIX ratio — a vol-of-vol complacency indicator — has statistically 
 | Factor portfolio Sharpe vs B&H | **1.18 vs 1.27** (drawdown: −64.7% vs −66.3%) | Empirical |
 | OLS β (HAC): NVDA 1m | **t = −1.96**, p = 0.051 (borderline) | Empirical |
 | OLS β (HAC): SMCI 3m | **t = −3.82**, p < 0.001 (mkt-adj: t = −2.05, p = 0.04) | Empirical |
+| GARCH-X: ratio → NVDA cond. variance | **t = −14.4**, R² = 15.3% | Empirical |
+| GARCH-X LR test (SMCI) | **LR = 4.42**, p = 0.036 | Empirical |
 
 > **Data transparency:** Live = from vast.ai public API at time of publication. Sim = scenario analysis under assumed OU parameters (no historical GPU price series exists yet). Empirical = from yfinance data 2018–2026.
 
@@ -87,6 +89,9 @@ The VVIX/VIX ratio — a vol-of-vol complacency indicator — has statistically 
 ![OLS Regression](figures/fig10_regression.png)
 *OLS coefficient (β) and t-statistics with Newey-West HAC standard errors. Left: β with 95% CI — negative across all GPU-proxy equities. Right: t-statistics with ±1.96 / ±2.58 significance lines. NVDA 1m borderline (t = −1.96), SMCI 3m highly significant (t = −3.82). After market-adjusting for SPY, NVDA loses significance — the factor is a vol/regime filter, not pure alpha.*
 
+![GARCH-X](figures/fig11_garch.png)
+*GARCH(1,1) vs GARCH-X conditional volatility with VVIX/VIX as external regressor. Top: daily returns. Middle: base GARCH vs GARCH-X conditional vol overlay — SMCI shows meaningful divergence. Bottom: γ coefficients for mean-equation and variance auxiliary tests. Auxiliary variance regression: NVDA t = −14.4 (***), AMD t = −14.1 (***), SMCI t = −5.5 (***) — the ratio is a powerful predictor of GARCH conditional variance across all three. SMCI LR test significant at 5% (LR = 4.42, p = 0.036).*
+
 ---
 
 ## Repository Structure
@@ -99,10 +104,14 @@ gpu-compute-commodity/
 │   └── 03_hedging.ipynb          # Forward, collar, NVDA proxy hedge sizing
 ├── experiments/
 │   ├── vvix_gpu_factor.py        # VVIX/VIX → GPU regime factor (empirical)
-│   └── results.md                # Full statistical tables + verdict
+│   ├── vvix_regression.py        # OLS with Newey-West HAC (fig10)
+│   ├── vvix_garch.py             # GARCH-X vol forecasting (fig11)
+│   ├── results.md                # IC + Granger + portfolio tables
+│   ├── regression_results.md     # OLS regression tables
+│   └── garch_results.md          # GARCH-X tables
 ├── paper/
 │   └── gpu_whitepaper.tex        # LaTeX white paper
-├── figures/                      # Auto-generated (9 figures)
+├── figures/                      # Auto-generated (11 figures)
 ├── generate_figures.py           # Runs all simulation figures
 ├── pyproject.toml                # uv-compatible dependencies
 └── setup.sh                      # One-command environment setup
